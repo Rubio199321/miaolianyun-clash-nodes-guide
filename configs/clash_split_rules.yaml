@@ -1,0 +1,181 @@
+# Mihomo / Clash Verge Rev 分流模板（适配秒连云 AnyTLS 节点命名）
+# 使用前请将 proxy-providers.miaolianyun.url 替换为个人订阅链接
+# 要求内核：Mihomo >= 1.19.x（原生支持 AnyTLS 协议）
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+find-process-mode: strict
+
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "localhost.ptlogin2.qq.com"
+    - "+.stun.*.*"
+    - "+.ntp.org"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  fallback:
+    - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
+
+proxy-providers:
+  miaolianyun:
+    type: http
+    url: "https://example.invalid/replace-with-your-subscription-url"
+    interval: 3600
+    path: ./providers/miaolianyun.yaml
+    health-check:
+      enable: true
+      interval: 300
+      url: https://www.gstatic.com/generate_204
+
+proxy-groups:
+  - name: "日常出海"
+    type: select
+    proxies:
+      - "自动优选"
+      - "香港低延迟"
+      - "新加坡组"
+      - "日本组"
+      - "美国组"
+      - "台湾组"
+      - DIRECT
+
+  - name: "自动优选"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(香港|新加坡|日本|HK|SG|JP)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 35
+
+  - name: "AI与开发"
+    type: select
+    proxies:
+      - "新加坡组"
+      - "日本组"
+      - "美国组"
+      - "香港低延迟"
+
+  - name: "流媒体"
+    type: select
+    proxies:
+      - "香港低延迟"
+      - "新加坡组"
+      - "日本组"
+      - "台湾组"
+      - "美国组"
+
+  - name: "香港低延迟"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(香港|HK)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 25
+
+  - name: "新加坡组"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(新加坡|SG)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 30
+
+  - name: "日本组"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(日本|JP)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 30
+
+  - name: "美国组"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(美国|US)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 40
+
+  - name: "台湾组"
+    type: url-test
+    use:
+      - miaolianyun
+    filter: "(?i)(台湾|TW)"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 35
+
+  - name: "兜底分流"
+    type: select
+    proxies:
+      - "日常出海"
+      - DIRECT
+
+rules:
+  # 本地与私有网段直连
+  - DOMAIN-SUFFIX,local,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+
+  # AI 与常用开发平台（避开受限出口）
+  - DOMAIN-SUFFIX,openai.com,AI与开发
+  - DOMAIN-SUFFIX,chatgpt.com,AI与开发
+  - DOMAIN-SUFFIX,anthropic.com,AI与开发
+  - DOMAIN-SUFFIX,claude.ai,AI与开发
+  - DOMAIN-SUFFIX,googleapis.com,AI与开发
+  - DOMAIN-SUFFIX,github.com,AI与开发
+  - DOMAIN-SUFFIX,githubusercontent.com,AI与开发
+  - DOMAIN-SUFFIX,npmjs.org,AI与开发
+  - DOMAIN-SUFFIX,pypi.org,AI与开发
+
+  # 常见流媒体按区调度
+  - DOMAIN-SUFFIX,netflix.com,流媒体
+  - DOMAIN-SUFFIX,nflxvideo.net,流媒体
+  - DOMAIN-SUFFIX,disneyplus.com,流媒体
+  - DOMAIN-SUFFIX,bamgrid.com,流媒体
+  - DOMAIN-SUFFIX,youtube.com,流媒体
+  - DOMAIN-SUFFIX,googlevideo.com,流媒体
+  - DOMAIN-SUFFIX,spotify.com,流媒体
+  - DOMAIN-SUFFIX,tiktokv.com,流媒体
+  - DOMAIN-SUFFIX,bahamut.com.tw,台湾组
+
+  # 国内常见站点直连，节省 1 倍计费配额
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - DOMAIN-SUFFIX,weixin.qq.com,DIRECT
+  - DOMAIN-SUFFIX,taobao.com,DIRECT
+  - DOMAIN-SUFFIX,jd.com,DIRECT
+  - DOMAIN-SUFFIX,bilibili.com,DIRECT
+  - DOMAIN-SUFFIX,zhihu.com,DIRECT
+  - DOMAIN-SUFFIX,baidu.com,DIRECT
+  - DOMAIN-SUFFIX,aliyun.com,DIRECT
+  - GEOIP,CN,DIRECT
+  - MATCH,兜底分流
